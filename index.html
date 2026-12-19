@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><title>William AI ｜ 智慧投資戰情室</title>
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://raw.githubusercontent.com/a0916318988-art/william-ai/main/closing.json; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><title>William AI ｜ 智慧投資戰情室</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 65% 0,#122540,transparent 58%),#070e1c;color:#eef4ff;font:14px/1.6 "Segoe UI","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;min-height:100vh;--gold:#f7cf83;--dim:#98abc5;--line:#22354e;--card:#0f1c30}
 aside{position:fixed;inset:0 auto 0 0;width:224px;padding:32px 17px;background:#091324;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:auto}strong{font-size:21px}b,.gold{color:var(--gold)}.brand{display:flex;align-items:center;gap:10px;line-height:1.3;margin:0 7px 40px}.brand small{letter-spacing:2px;font-size:11px}
@@ -15,9 +15,10 @@ main{margin-left:224px;padding:26px 3vw 60px;max-width:1700px}.row,header{displa
 const initial=null
 const $=s=>document.querySelector(s),key='william-v1:'+(initial?'private:':'public:')+location.pathname
 const blank={base:[],cash:0,log:[],watch:[],snap:{},market:{stocks:{},daily:{},news:[]}}
+let syncText='準備檢查收盤行情',busy=false,checked=0,stored=null
 let db=initial||blank,page=0,focusId='',mode=0,grouped=false,order='value',timer
 function toast(s){$('#toast').textContent=s;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,4500)}
-try{db=JSON.parse(localStorage.getItem(key))||db}catch{alert('本機儲存不可用，離開前請匯出備份。')}
+try{stored=localStorage.getItem(key);db=JSON.parse(stored)||db}catch{alert('本機儲存不可用，離開前請匯出備份。')}
 const fmt=(v,d=2)=>v==null||!Number.isFinite(v)?'—':v.toLocaleString('en-US',{maximumFractionDigits:d}),sign=v=>v==null?'—':(v>0?'+':'')+fmt(v),pct=v=>v==null?'—':sign(v)+'%',color=v=>v>0?'up':v<0?'down':'',marked=(v,t=sign(v))=>'<span class="'+color(v)+'">'+t+'</span>'
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 const today=()=>new Date(Date.now()+28800000).toISOString().slice(0,10),date=d=>d?d.slice(0,4)+'/'+d.slice(4,6)+'/'+d.slice(6):'未匯入',sum=(a,f)=>a.reduce((n,x)=>n+f(x),0)
@@ -49,7 +50,7 @@ function calc(){
 }
 function commit(next,msg='已儲存'){
  let old=db
- try{validate(next);db=next;calc();localStorage.setItem(key,JSON.stringify(db));render();toast(msg)}
+ try{validate(next);db=next;calc();saveAccount();render();toast(msg)}
  catch(e){db=old;calc();alert('未完成：'+e.message)}
 }
 const titles=['資產總覽','我的持股','市場情報','法人籌碼','營收與財報','歷史估值','觀察與選股','晨報與週報','交易與股息','資料管理']
@@ -183,7 +184,7 @@ function record(f){
 }
 function removeTrade(i){if(confirm('刪除此筆並重算庫存與現金？既有快照不變。'))commit({...db,log:db.log.filter((_,j)=>i!==j)})}
 function manage(){
- return panel('資料備份與還原',`<p>使用瀏覽器 localStorage，未加密。清除網站資料、換網址或換裝置不會保留原紀錄。備份含私人財務資訊，請勿上傳 GitHub。</p><div class="row" style="justify-content:start"><button class="primary" onclick="backup()">匯出完整備份</button><button onclick="pick(false)">還原私人備份</button><button onclick="pick(true)">匯入 market.json</button></div>`)+panel('行情資料狀態',`<p>最近收盤　${date(last)}　共 ${dates.length} 個交易日　${Object.keys(q).length} 個四位數代號</p><p>缺價持股　${items.filter(x=>!x.price).map(x=>name(x.id)).join('、')||'無'}</p><p>資料來源為 <a href="https://www.twse.com.tw/" target="_blank" rel="noreferrer">證交所</a>、<a href="https://www.tpex.org.tw/" target="_blank" rel="noreferrer">櫃買中心</a>。執行電腦版更新工具後匯入 market.json。未串接即時報價、券商、背景推播或雲端同步。</p><p>各資料源更新時間可能不同。缺少收盤價時不顯示合計市值及損益。報酬率以未實現損益除以持股成本，未扣預估賣出費稅。</p>`)+panel('期初設定',`<form onsubmit="commit({...db,cash:+this.amount.value});return false"><label>期初現金<input type="number" name="amount" required min="0" step="any" value="${db.cash}"></label><button>儲存期初現金</button></form><p>期初持股 ${db.base.length} 檔。調整後重算所有交易，舊快照不變。</p>`+table('股票|產業|股數|每股成本',db.base.map(x=>[stock(x.id),esc(x.group),fmt(x.qty),fmt(x.cost)])))
+ return panel('資料備份與還原',`<p>使用瀏覽器 localStorage，未加密。清除網站資料、換網址或換裝置不會保留原紀錄。備份含私人財務資訊，請勿上傳 GitHub。</p><div class="row" style="justify-content:start"><button class="primary" onclick="backup()">匯出完整備份</button><button onclick="pick(false)">還原私人備份</button><button onclick="pick(true)">匯入 market.json</button></div>`)+panel('行情資料狀態',`<p>最近收盤　${date(last)}　共 ${dates.length} 個交易日　${Object.keys(q).length} 個四位數代號</p><p>缺價持股　${items.filter(x=>!x.price).map(x=>name(x.id)).join('、')||'無'}</p><p>資料來源為 <a href="https://www.twse.com.tw/" target="_blank" rel="noreferrer">證交所</a>、<a href="https://www.tpex.org.tw/" target="_blank" rel="noreferrer">櫃買中心</a>。週一至週五台北時間 16:17、19:17 排程抓取，實際發布可能延遲。開啟時與使用中每 15 分鐘檢查。若失敗可手動匯入 market.json。未串接即時報價、券商、背景推播或雲端同步。</p><p>各資料源更新時間可能不同。缺少收盤價時不顯示合計市值及損益。報酬率以未實現損益除以持股成本，未扣預估賣出費稅。</p>`)+panel('期初設定',`<form onsubmit="commit({...db,cash:+this.amount.value});return false"><label>期初現金<input type="number" name="amount" required min="0" step="any" value="${db.cash}"></label><button>儲存期初現金</button></form><p>期初持股 ${db.base.length} 檔。調整後重算所有交易，舊快照不變。</p>`+table('股票|產業|股數|每股成本',db.base.map(x=>[stock(x.id),esc(x.group),fmt(x.qty),fmt(x.cost)])))
 }
 function backup(){
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='William-PRIVATE-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
@@ -205,15 +206,72 @@ $('#file').onchange=async e=>{
  try{
  let data=JSON.parse((await e.target.files[0].text()).replace(/^\uFEFF/,'')),o=marketOnly?{...db,market:data}:data
  validate(o)
- if(confirm(marketOnly?'替換行情？持股和交易會保留。':'覆蓋本機帳戶？將還原 '+o.base.length+' 檔期初持股及 '+o.log.length+' 筆紀錄。')){commit(o);go(0)}
+ if(confirm(marketOnly?'替換行情？持股和交易會保留。':'覆蓋本機帳戶？將還原 '+o.base.length+' 檔期初持股及 '+o.log.length+' 筆紀錄。')){commit(o);go(0);syncPrices(true)}
  }catch{alert('格式錯誤，請選擇正確的 JSON 檔案。')}
 }
 function render(){
  calc()
  $('nav').innerHTML=titles.map((t,i)=>`<button class="${page===i?'on':''}" onclick="go(${i})"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[i]}"/></svg>${t}</button>`).join('')
  let body=[()=>hero()+'<div class="grid">'+trend()+pie()+'</div>'+holdings(true),()=>holdings(),news,flow,finance,valuation,watch,reports,trade,manage][page]()
- $('main').innerHTML=`<header><div><h1>${titles[page]}</h1><small>台股收盤　${date(last)}　·　新台幣　·　非即時</small></div><div class="row"><button onclick="go(9)">⇅　資料管理</button><button class="primary" onclick="go(8)">＋ 新增交易</button></div></header>`+(!last&&page!==9?panel('開始使用','<p>這是空白帳戶。請還原私人備份，或匯入全市場行情後設定期初現金。</p><button class="primary" onclick="pick(false)">還原私人備份</button>'):'')+body
+ $('main').innerHTML=`<header><div><h1>${titles[page]}</h1><small>台股收盤　${date(last)}　·　新台幣　·　非即時</small><br><small id="autoInfo" aria-live="polite">${esc(syncText)}</small></div><div class="row"><button id="syncButton" onclick="syncPrices(true)">↻ 更新行情</button><button onclick="go(9)">⇅　資料管理</button><button class="primary" onclick="go(8)">＋ 新增交易</button></div></header>`+(!db.base.length&&!db.cash&&!db.log.length&&page!==9?panel('開始使用','<p>這是空白帳戶。請還原私人備份，或在資料管理設定期初現金。</p><button class="primary" onclick="pick(false)">還原私人備份</button>'):'')+body
+}
+
+function saveAccount(){
+ const value=JSON.stringify(db)
+ check(localStorage.getItem(key)===stored,'其他分頁已變更帳戶，請重新整理後再試')
+ localStorage.setItem(key,value)
+ stored=value
+}
+function mergeQuotes(prev,incoming){
+ const newDates=Object.keys(incoming.daily).sort()
+ const end=newDates.at(-1)
+ check(end&&end<=today().replaceAll('-','')&&(!last||end>=last),'來源日期較舊')
+ validate({...db,market:incoming})
+ const daily={...prev.daily},stocks={...prev.stocks}
+ for(const d of newDates){
+  const row=incoming.daily[d],old=daily[d]
+  check(Object.keys(row.q).length>=1500&&Array.isArray(row.index),'行情不完整')
+  daily[d]={q:row.q,index:row.index,flow:{...old?.flow,...row.flow},pe:{...old?.pe,...row.pe}}
+ }
+ for(const d of Object.keys(daily).sort().reverse().slice(32))delete daily[d]
+ for(const [id,x] of Object.entries(incoming.stocks)){
+  const result={...stocks[id],...x}
+  for(const k of ['rev','fin','ratio'])if(stocks[id]?.[k]?.[0]>x[k]?.[0])result[k]=stocks[id][k]
+  stocks[id]=result
+ }
+ const news=[...new Map([...incoming.news,...prev.news].map(r=>[JSON.stringify(r),r])).values()].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,2000)
+ return {daily,stocks,news}
+}
+function statusText(v){syncText=v;const el=$('#autoInfo');if(el)el.textContent=v}
+async function syncPrices(force=false){
+ if(busy||!force&&Date.now()-checked<14*60000)return
+ busy=true;checked=Date.now()
+ statusText('正在檢查最新收盤資料…')
+ const before=last
+ try{
+  const res=await fetch('https://raw.githubusercontent.com/a0916318988-art/william-ai/main/closing.json',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(25000)})
+  if(!res.ok)throw Error('HTTP '+res.status)
+  const data=await res.json()
+  const market=mergeQuotes(db.market,data)
+  if(JSON.stringify(market)!==JSON.stringify(db.market)){
+   const prior=db
+   try{db={...db,market};calc();saveAccount()}catch(e){db=prior;calc();throw e}
+   if(![6,8,9].includes(page)||force&&page===9&&!document.querySelector('form:focus-within'))render()
+   else document.querySelector('header small').textContent='台股收盤　'+date(last)+'　·　新台幣　·　非即時'
+  }
+  const time=new Date(Date.now()+28800000).toISOString().slice(11,16)
+  statusText('自動更新已啟用 · '+time+' 已檢查 · 台北時間')
+  if(force||last!==before)toast('已取得 '+date(last)+' 收盤行情')
+ }catch(e){
+  const why=e.name==='QuotaExceededError'?'儲存空間不足':/其他分頁|來源日期|行情不完整/.test(e.message)?e.message:'暫時無法取得新行情'
+  statusText(why+' · '+(last?'保留 '+date(last):'稍後重試'))
+ }finally{busy=false}
 }
 render()
+syncPrices()
+setInterval(()=>{if(!document.hidden)syncPrices()},15*60000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncPrices()})
+window.addEventListener('online',()=>syncPrices(true))
+
 
 </script></html>
